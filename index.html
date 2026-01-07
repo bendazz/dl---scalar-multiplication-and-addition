@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Matrix Practice: Scalar, Addition, Hadamard</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", Arial, sans-serif;
+      margin: 0;
+      padding: 0 16px 32px;
+      line-height: 1.4;
+    }
+    header {
+      max-width: 980px;
+      margin: 24px auto 12px;
+      padding: 0 8px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.6rem;
+    }
+    .subtitle {
+      color: #666;
+      font-size: 0.95rem;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    .controls .spacer { flex: 1; }
+    button {
+      padding: 8px 12px;
+      border: 1px solid #aaa;
+      border-radius: 6px;
+      background: #f6f6f6;
+      cursor: pointer;
+    }
+    button:hover { filter: brightness(0.97); }
+
+    main {
+      max-width: 980px;
+      margin: 16px auto;
+      padding: 0 8px;
+    }
+    .question {
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 14px;
+      background: #fafafa;
+    }
+    .q-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .q-title {
+      font-weight: 600;
+    }
+    .expr {
+      overflow-x: auto;
+    }
+    .answer {
+      margin-top: 8px;
+      display: none;
+    }
+    .answer.visible { display: block; }
+
+    /* Matrix rendering */
+    .matrix {
+      display: inline-block;
+      border: 1px solid #888;
+      border-radius: 4px;
+      padding: 4px 6px;
+      margin: 2px 4px;
+      vertical-align: middle;
+      background: white;
+    }
+    .matrix table {
+      border-collapse: collapse;
+    }
+    .matrix td {
+      border: 1px solid #ddd;
+      padding: 4px 6px;
+      text-align: center;
+      min-width: 24px;
+    }
+    .ops { font-weight: 600; margin: 0 4px; }
+    .hint { color: #666; font-size: 0.9rem; margin-top: 6px; }
+
+    .legend {
+      font-size: 0.95rem;
+      color: #444;
+      background: #fff3cd;
+      border: 1px solid #f0d28c;
+      padding: 10px;
+      border-radius: 8px;
+      margin-top: 10px;
+    }
+    .small-note { color: #666; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Matrix Practice: Scalar Multiplication, Addition, and Hadamard Product</h1>
+    <div class="subtitle">Ten randomly generated questions using integers. Reveal answers when ready.</div>
+    <div class="controls">
+      <div>
+        <label for="dim">Matrix size:</label>
+        <select id="dim">
+          <option value="2">2×2</option>
+          <option value="3" selected>3×3</option>
+        </select>
+      </div>
+      <button id="regen">Generate 10 New Questions</button>
+      <div class="spacer"></div>
+      <button id="revealAll">Reveal All Answers</button>
+      <button id="hideAll">Hide All Answers</button>
+    </div>
+    <div class="legend">
+      <strong>Legend:</strong>
+      <span class="ops">·</span> scalar multiplication,
+      <span class="ops">+</span> matrix addition,
+      <span class="ops">∘</span> Hadamard (element-wise) multiplication.
+      All entries are integers.
+    </div>
+  </header>
+
+  <main id="questions"></main>
+
+  <footer style="max-width:980px;margin:24px auto;padding:0 8px;">
+    <div class="small-note">Tip: Try each problem by hand, then verify with Python/NumPy: <code>(s*A) + B</code>, <code>A + B</code>, or <code>A * B</code> for Hadamard via <code>numpy.multiply(A, B)</code>.</div>
+  </footer>
+
+  <script>
+    // --- Utilities ---
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+    function randChoice(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+    function nonZeroInt(min, max) {
+      let v = 0;
+      while (v === 0) v = randInt(min, max);
+      return v;
+    }
+
+    function makeMatrix(rows, cols, min = -9, max = 9) {
+      const M = new Array(rows);
+      for (let r = 0; r < rows; r++) {
+        M[r] = new Array(cols);
+        for (let c = 0; c < cols; c++) {
+          M[r][c] = randInt(min, max);
+        }
+      }
+      return M;
+    }
+
+    function add(A, B) {
+      const rows = A.length, cols = A[0].length;
+      const R = new Array(rows);
+      for (let r = 0; r < rows; r++) {
+        R[r] = new Array(cols);
+        for (let c = 0; c < cols; c++) R[r][c] = A[r][c] + B[r][c];
+      }
+      return R;
+    }
+    function hadamard(A, B) {
+      const rows = A.length, cols = A[0].length;
+      const R = new Array(rows);
+      for (let r = 0; r < rows; r++) {
+        R[r] = new Array(cols);
+        for (let c = 0; c < cols; c++) R[r][c] = A[r][c] * B[r][c];
+      }
+      return R;
+    }
+    function scalarMul(A, s) {
+      const rows = A.length, cols = A[0].length;
+      const R = new Array(rows);
+      for (let r = 0; r < rows; r++) {
+        R[r] = new Array(cols);
+        for (let c = 0; c < cols; c++) R[r][c] = s * A[r][c];
+      }
+      return R;
+    }
+
+    function renderMatrix(M) {
+      let html = '<div class="matrix"><table>';
+      for (let r = 0; r < M.length; r++) {
+        html += '<tr>';
+        for (let c = 0; c < M[0].length; c++) {
+          html += '<td>' + M[r][c] + '</td>';
+        }
+        html += '</tr>';
+      }
+      html += '</table></div>';
+      return html;
+    }
+    function renderScalar(s) { return '<span class="ops">' + s + '</span>'; }
+
+    function paren(html) { return '<span>(</span>' + html + '<span>)</span>'; }
+
+    // Build one expression + result using pre-made matrices and scalars
+    function buildQuestion(dim) {
+      const rows = dim, cols = dim;
+      const A = makeMatrix(rows, cols);
+      const B = makeMatrix(rows, cols);
+      const C = makeMatrix(rows, cols);
+      const s = nonZeroInt(-5, 5);
+      const t = nonZeroInt(-5, 5);
+
+      const matrixHTML = {
+        A: renderMatrix(A),
+        B: renderMatrix(B),
+        C: renderMatrix(C),
+      };
+
+      const templates = [
+        // 1) s·A + B
+        () => ({
+          expr: renderScalar(s) + '<span class="ops">·</span>' + matrixHTML.A + ' <span class="ops">+</span> ' + matrixHTML.B,
+          result: add(scalarMul(A, s), B)
+        }),
+        // 2) A + s·B
+        () => ({
+          expr: matrixHTML.A + ' <span class="ops">+</span> ' + renderScalar(s) + '<span class="ops">·</span>' + matrixHTML.B,
+          result: add(A, scalarMul(B, s))
+        }),
+        // 3) s·(A + B)
+        () => ({
+          expr: renderScalar(s) + '<span class="ops">·</span>' + paren(matrixHTML.A + ' <span class="ops">+</span> ' + matrixHTML.B),
+          result: scalarMul(add(A, B), s)
+        }),
+        // 4) (s·A) ∘ B
+        () => ({
+          expr: paren(renderScalar(s) + '<span class="ops">·</span>' + matrixHTML.A) + ' <span class="ops">∘</span> ' + matrixHTML.B,
+          result: hadamard(scalarMul(A, s), B)
+        }),
+        // 5) A ∘ B + C
+        () => ({
+          expr: paren(matrixHTML.A + ' <span class="ops">∘</span> ' + matrixHTML.B) + ' <span class="ops">+</span> ' + matrixHTML.C,
+          result: add(hadamard(A, B), C)
+        }),
+        // 6) s·(A ∘ B)
+        () => ({
+          expr: renderScalar(s) + '<span class="ops">·</span>' + paren(matrixHTML.A + ' <span class="ops">∘</span> ' + matrixHTML.B),
+          result: scalarMul(hadamard(A, B), s)
+        }),
+        // 7) (A + B) ∘ C
+        () => ({
+          expr: paren(matrixHTML.A + ' <span class="ops">+</span> ' + matrixHTML.B) + ' <span class="ops">∘</span> ' + matrixHTML.C,
+          result: hadamard(add(A, B), C)
+        }),
+        // 8) (s·A) + (t·B)
+        () => ({
+          expr: paren(renderScalar(s) + '<span class="ops">·</span>' + matrixHTML.A) + ' <span class="ops">+</span> ' + paren(renderScalar(t) + '<span class="ops">·</span>' + matrixHTML.B),
+          result: add(scalarMul(A, s), scalarMul(B, t))
+        }),
+        // 9) (A ∘ B) + (t·C)
+        () => ({
+          expr: paren(matrixHTML.A + ' <span class="ops">∘</span> ' + matrixHTML.B) + ' <span class="ops">+</span> ' + paren(renderScalar(t) + '<span class="ops">·</span>' + matrixHTML.C),
+          result: add(hadamard(A, B), scalarMul(C, t))
+        }),
+        // 10) (s·A) ∘ B + C
+        () => ({
+          expr: paren(renderScalar(s) + '<span class="ops">·</span>' + matrixHTML.A) + ' <span class="ops">∘</span> ' + matrixHTML.B + ' <span class="ops">+</span> ' + matrixHTML.C,
+          result: add(hadamard(scalarMul(A, s), B), C)
+        }),
+      ];
+
+      const template = randChoice(templates);
+      const { expr, result } = template();
+      return { exprHTML: expr, resultMatrix: result };
+    }
+
+    function renderQuestion(index, dim) {
+      const { exprHTML, resultMatrix } = buildQuestion(dim);
+      const container = document.createElement('div');
+      container.className = 'question';
+      const qId = 'answer-' + index + '-' + Math.random().toString(36).slice(2);
+      container.innerHTML = `
+        <div class="q-head">
+          <div class="q-title">Question ${index}</div>
+          <div>
+            <button data-target="${qId}" class="showBtn">Show Answer</button>
+          </div>
+        </div>
+        <div class="expr">${exprHTML}</div>
+        <div id="${qId}" class="answer">
+          <div><strong>Answer:</strong></div>
+          ${renderMatrix(resultMatrix)}
+          <div class="hint">All operations are element-wise or per-definition as indicated.</div>
+        </div>
+      `;
+      return container;
+    }
+
+    function generateQuestions() {
+      const dim = parseInt(document.getElementById('dim').value, 10);
+      const root = document.getElementById('questions');
+      root.innerHTML = '';
+      for (let i = 1; i <= 10; i++) {
+        root.appendChild(renderQuestion(i, dim));
+      }
+      // Bind show buttons
+      root.querySelectorAll('.showBtn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = document.getElementById(btn.dataset.target);
+          if (!target) return;
+          const visible = target.classList.toggle('visible');
+          btn.textContent = visible ? 'Hide Answer' : 'Show Answer';
+        });
+      });
+    }
+
+    function revealAll(show = true) {
+      const answers = document.querySelectorAll('.answer');
+      answers.forEach(a => a.classList.toggle('visible', show));
+      document.querySelectorAll('.showBtn').forEach(btn => {
+        btn.textContent = show ? 'Hide Answer' : 'Show Answer';
+      });
+    }
+
+    // Init
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('regen').addEventListener('click', generateQuestions);
+      document.getElementById('revealAll').addEventListener('click', () => revealAll(true));
+      document.getElementById('hideAll').addEventListener('click', () => revealAll(false));
+      generateQuestions();
+    });
+  </script>
+</body>
+</html>
